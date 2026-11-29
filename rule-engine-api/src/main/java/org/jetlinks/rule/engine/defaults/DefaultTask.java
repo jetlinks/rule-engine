@@ -155,7 +155,7 @@ public class DefaultTask implements Task {
         return Mono
             .<Void>fromRunnable(executor::start)
             .doOnSuccess((v) -> startTime = System.currentTimeMillis())
-            .doOnError(err -> executor.shutdown())
+            .doOnError(err -> shutdownExecutor())
             .as(MonoTracer.create(
                 RuleConstants.Trace.startNodeSpanName(getJob().getInstanceId(), getJob().getNodeId()),
                 builder -> builder.setAttribute(RuleConstants.Trace.executor, getJob().getExecutor())))
@@ -182,7 +182,7 @@ public class DefaultTask implements Task {
     public Mono<Void> shutdown() {
         log.debug("shutdown task[{}]:[{}]", getId(), getJob());
         return Mono
-            .fromRunnable(executor::shutdown)
+            .fromRunnable(this::shutdownExecutor)
             .then(Mono.<Void>fromRunnable(context::doShutdown))
             .as(MonoTracer.create(
                 RuleConstants.Trace.shutdownNodeSpanName(getJob().getInstanceId(), getJob().getNodeId()),
@@ -205,6 +205,14 @@ public class DefaultTask implements Task {
                 .as(context::observeExecution);
         }
         return Mono.empty();
+    }
+
+    private void shutdownExecutor() {
+        try {
+            executor.shutdown();
+        } finally {
+            context.disposeObservations();
+        }
     }
 
     /**
@@ -259,6 +267,7 @@ public class DefaultTask implements Task {
             TaskRuntimeSnapshot snapshot = TaskRuntimeSnapshot.of(this, state, context.getExecutionMetrics());
             snapshot.setBuffered(buffered(executor));
             snapshot.setOutputMetrics(context.getOutput().getMetrics());
+            snapshot.setObservations(context.sampleObservations(getId()));
             return snapshot;
         });
     }

@@ -15,6 +15,14 @@ FunctionTaskExecutor 负责直接 execute 与订阅输入的函数执行和结�
 
 # 运行指标
 
+节点通过 `context.monitor().metrics().observe(scope, contract, target)` 注册自定义运行指标，
+复用 core `ObjectMetrics` 的对象局部注册与采样，不再提供执行器专用指标入口。
+公开指标契约复用 `@Counter`、`@Gauge`、`@Duration`、`@Timestamp` 等注解，重点展示用
+`@Presentation(primary = true)` 声明；名称、单位和顺序仍沿标准属性元数据。
+`DefaultTask.runtime()` 将专有指标的定义和当前值写入 `TaskRuntimeSnapshot.observations`，
+不传递目标实例或读取器；getter 仅允许读取有界内存状态。注册随任务上下文存活，热重载保留，
+任务关闭或启动失败时释放；资源提前结束时可关闭原注册句柄。原有 `count/value/error` 继续转发到当前 Monitor，读取不触发节点执行。
+
 默认任务在 `Task.dump().executionMetrics` 中返回当前任务生命周期内的执行次数、失败次数和最近开始执行时间。统计独立于 Recorder 与执行日志开关，仅保存在任务上下文内；热重载保留，任务销毁或重建后重新计数，不用于快照持久化或恢复。通过 `RuleEngine.getTasks(instanceId).flatMap(Task::dump)` 可沿现有调度 RPC 获取各节点的最新值，不需要另建指标注册或查询服务。
 
 执行监控器继承 core `RateMeter`，在自身对象承载累计与速率字段，不单独分配 meter：每次根执行开始只记录一次，快照同时提供 `meanExecutionRate`（实例生命周期平均次数/秒）和 `oneMinuteExecutionRate`（时间常数60秒的 EWMA 次数/秒）。速率每5秒惰性推进，首次节拍前平滑值为0，不表示最近一分钟的精确平均；不保存逐次状态或历史，也不创建后台采集任务。公开快照的计数、速率和时间字段沿 core 指标语义注解读取，新增字段不参与持久化恢复。

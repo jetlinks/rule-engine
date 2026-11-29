@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.apache.commons.collections.CollectionUtils;
 import lombok.Setter;
 import org.jetlinks.rule.engine.api.scheduler.ScheduleJob;
+import org.jetlinks.core.monitor.metrics.MetricSnapshot;
 
 import java.io.Serializable;
 
@@ -24,6 +25,7 @@ public class TaskRuntimeSnapshot implements Serializable {
     private Long buffered;
     private TaskExecutionMetrics metrics;
     private OutputMetrics outputMetrics;
+    private MetricSnapshot observations;
 
     public static TaskRuntimeSnapshot of(Task task, Task.State state, TaskExecutionMetrics metrics) {
         ScheduleJob job = task.getJob();
