@@ -6,7 +6,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetlinks.core.Lazy;
 import org.jetlinks.core.event.EventBus;
 import org.jetlinks.core.monitor.Monitor;
+import org.jetlinks.core.monitor.metrics.MetricRegistration;
+import org.jetlinks.core.monitor.metrics.MetricSnapshot;
 import org.jetlinks.core.monitor.metrics.Metrics;
+import org.jetlinks.core.monitor.metrics.ObjectMetrics;
 import org.jetlinks.core.monitor.recorder.Recorder;
 import org.jetlinks.core.monitor.tracer.Tracer;
 import org.jetlinks.core.utils.ExceptionUtils;
@@ -35,7 +38,7 @@ import java.util.stream.Collectors;
 import static org.jetlinks.rule.engine.api.RuleData.HEADER_SOURCE_NODE_ID;
 
 @Slf4j
-public abstract class AbstractExecutionContext implements ExecutionContext, Monitor {
+public abstract class AbstractExecutionContext implements ExecutionContext, Monitor, Metrics {
 
     public static final String RECORD_DATA_TO_HEADER = RuleData.RECORD_DATA_TO_HEADER;
 
@@ -87,6 +90,18 @@ public abstract class AbstractExecutionContext implements ExecutionContext, Moni
 
     // 跟随任务上下文存活，热重载仅重建 I/O，不重置指标。
     private final TaskExecutionMonitor executionMonitor = new TaskExecutionMonitor();
+
+    // 注册跟随任务上下文，外部 Monitor 和 I/O 在热重载时可以替换。
+    private final ObjectMetrics<ExecutionContext> observations = new ObjectMetrics<>(ExecutionContext.class, this);
+
+    MetricSnapshot sampleObservations(String scope) {
+        MetricSnapshot snapshot = observations.sample(scope, null, true);
+        return snapshot.getObservations().isEmpty() ? null : snapshot;
+    }
+
+    void disposeObservations() {
+        observations.dispose();
+    }
 
     @Override
     public <T> Mono<T> observeExecution(Mono<T> execution) {
@@ -159,7 +174,27 @@ public abstract class AbstractExecutionContext implements ExecutionContext, Moni
 
     @Override
     public Metrics metrics() {
-        return monitor.metrics();
+        return this;
+    }
+
+    @Override
+    public <T> MetricRegistration observe(String scope, Class<T> contract, T target) {
+        return observations.observe(scope, contract, target);
+    }
+
+    @Override
+    public void count(String operation, int inc) {
+        monitor.metrics().count(operation, inc);
+    }
+
+    @Override
+    public void value(String operation, double value) {
+        monitor.metrics().value(operation, value);
+    }
+
+    @Override
+    public void error(String operation, Throwable error) {
+        monitor.metrics().error(operation, error);
     }
 
     @Override
@@ -297,6 +332,7 @@ public abstract class AbstractExecutionContext implements ExecutionContext, Moni
     }
 
     public void doShutdown() {
+        disposeObservations();
         List<Runnable> shutdownListener = this.shutdownListener;
         if (shutdownListener == null) {
             return;

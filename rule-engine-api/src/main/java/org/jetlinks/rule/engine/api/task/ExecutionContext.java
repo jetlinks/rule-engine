@@ -47,6 +47,8 @@ public interface ExecutionContext {
 
     /**
      * 获取监控接口,用于对任务节点进行监控，日志等操作。
+     * 节点自定义指标通过 {@code monitor().metrics().observe(scope, contract, target)} 注册；
+     * 默认任务按需采样，热重载保留注册，任务销毁时释放。getter 只允许读取有界内存状态。
      *
      * @return monitor
      * @since 1.3

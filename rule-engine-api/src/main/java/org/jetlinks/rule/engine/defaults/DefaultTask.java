@@ -211,8 +211,7 @@ public class DefaultTask implements Task {
         try {
             executor.shutdown();
         } finally {
-            var metrics = executor.metrics();
-            if (metrics != null) metrics.dispose();
+            context.disposeObservations();
         }
     }
 
@@ -268,8 +267,7 @@ public class DefaultTask implements Task {
             TaskRuntimeSnapshot snapshot = TaskRuntimeSnapshot.of(this, state, context.getExecutionMetrics());
             snapshot.setBuffered(buffered(executor));
             snapshot.setOutputMetrics(context.getOutput().getMetrics());
-            var metrics = executor.metrics();
-            if (metrics != null) snapshot.setObservations(metrics.sample(getId(), null, true));
+            snapshot.setObservations(context.sampleObservations(getId()));
             return snapshot;
         });
     }
