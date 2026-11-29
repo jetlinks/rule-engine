@@ -1,6 +1,9 @@
 package org.jetlinks.rule.engine.defaults;
 
 import org.jetlinks.rule.engine.api.RuleData;
+import org.jetlinks.core.annotation.metric.Gauge;
+import org.jetlinks.core.annotation.ui.Presentation;
+import org.jetlinks.core.monitor.metrics.ObjectMetrics;
 import org.jetlinks.rule.engine.api.scheduler.ScheduleJob;
 import org.jetlinks.rule.engine.api.task.TaskRuntimeSnapshot;
 import org.jetlinks.rule.engine.defaults.scope.InMemoryGlobalScope;
@@ -18,6 +21,10 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 public class TaskRuntimeProjectionTest {
+    public interface NodeMetrics {
+        @Gauge @Presentation(primary = true)
+        long getWaiting();
+    }
     @Test
     public void lightweightProjectionKeepsRolesAndMetricsWithoutSerializingConfiguration() throws Exception {
         var job = new ScheduleJob();
@@ -29,6 +36,8 @@ public class TaskRuntimeProjectionTest {
         var context = new DefaultExecutionContext("worker", job, new InternalEventBus(),
             (condition, data) -> true, new InMemoryGlobalScope());
         var executor = new FunctionTaskExecutor("test", context) {
+            private final ObjectMetrics<NodeMetrics> metrics = new ObjectMetrics<>(NodeMetrics.class, () -> 7L);
+            @Override public ObjectMetrics<?> metrics() { return metrics; }
             @Override protected Mono<RuleData> apply(RuleData input) { return Mono.just(input); }
         };
         var task = new DefaultTask("scheduler", "worker", context, executor);
@@ -40,6 +49,8 @@ public class TaskRuntimeProjectionTest {
         assertEquals(Boolean.TRUE, snapshot.getTerminal());
         assertEquals(1, snapshot.getOutputMetrics().getCount());
         assertEquals(1, snapshot.getMetrics().getExecutionCount());
+        assertEquals(7L, snapshot.getObservations().getValues().get("waiting").getValue());
+        assertNotNull(snapshot.getObservations().getMetadata());
         var bytes = new ByteArrayOutputStream();
         try (var output = new ObjectOutputStream(bytes)) { output.writeObject(snapshot); }
         assertFalse(bytes.toString(StandardCharsets.ISO_8859_1).contains("must-not-ship-runtime-configuration"));
@@ -53,6 +64,7 @@ public class TaskRuntimeProjectionTest {
         job.setOutputs(List.of(new ScheduleJob.Output("downstream", null)));
         assertEquals(Boolean.FALSE, task.runtime().block().getTerminal());
         task.shutdown().block();
+        assertTrue(executor.metrics().isDisposed());
     }
 
     @Test

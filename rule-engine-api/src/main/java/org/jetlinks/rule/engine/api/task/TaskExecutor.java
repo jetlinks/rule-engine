@@ -1,6 +1,7 @@
 package org.jetlinks.rule.engine.api.task;
 
 import org.jetlinks.core.metadata.FunctionMetadata;
+import org.jetlinks.core.monitor.metrics.ObjectMetrics;
 import reactor.core.publisher.Mono;
 
 import java.util.function.BiConsumer;
@@ -12,6 +13,14 @@ import java.util.function.BiConsumer;
  * @version 1.0.4
  */
 public interface TaskExecutor {
+
+    /**
+     * Optional node-owned, read-only metrics. Return the same reference for this executor's lifetime.
+     * Getters must read bounded in-memory state; the task releases this reference at shutdown.
+     */
+    default ObjectMetrics<?> metrics() {
+        return null;
+    }
 
     /**
      * @return 执行器名称
