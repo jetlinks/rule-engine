@@ -20,6 +20,24 @@ import static org.junit.Assert.*;
 
 public class TaskExecutionMonitorTest {
     @Test
+    public void latestCompletedOutcomeRecoversWithoutResettingHistoryOrTreatingCancellationAsSuccess() {
+        var monitor = new TaskExecutionMonitor();
+        assertNull(monitor.lastExecutionFailed());
+        StepVerifier.create(monitor.observe(Mono.error(new IllegalStateException("failed"))))
+            .expectError(IllegalStateException.class).verify();
+        assertEquals(Boolean.TRUE, monitor.lastExecutionFailed());
+        StepVerifier.create(monitor.observe(Mono.never())).thenCancel().verify();
+        assertEquals(Boolean.TRUE, monitor.lastExecutionFailed());
+        monitor.observe(Mono.empty()).block();
+        assertEquals(Boolean.FALSE, monitor.lastExecutionFailed());
+        assertEquals(1, monitor.snapshot().getErrorCount());
+        monitor.observe(monitor.observe(Mono.error(new IllegalArgumentException()))
+            .onErrorResume(ignore -> Mono.empty())).block();
+        assertEquals(Boolean.FALSE, monitor.lastExecutionFailed());
+        assertEquals(2, monitor.snapshot().getErrorCount());
+    }
+
+    @Test
     public void unusedMonitorHasZeroRatesAndReadingDoesNotResetCounts() {
         var monitor = new TaskExecutionMonitor();
         var unused = monitor.snapshot();
