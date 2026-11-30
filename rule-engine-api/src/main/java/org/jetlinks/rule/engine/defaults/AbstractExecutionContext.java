@@ -95,9 +95,14 @@ public abstract class AbstractExecutionContext implements ExecutionContext, Moni
     private final ObjectMetrics<ExecutionContext> observations = new ObjectMetrics<>(ExecutionContext.class, this);
 
     MetricSnapshot sampleObservations(String scope) {
+        if (observations.isDisposed()) return null;
         MetricSnapshot snapshot = observations.sample(scope, null, true);
-        return snapshot.getObservations().isEmpty() ? null : snapshot;
+        return snapshot.getObservations().isEmpty() && snapshot.getValues().values().stream()
+            .noneMatch(value -> value.available() && value.value() != null) ? null : snapshot;
     }
+
+    @Override
+    public Boolean getLastExecutionFailed() { return executionMonitor.lastExecutionFailed(); }
 
     void disposeObservations() {
         observations.dispose();

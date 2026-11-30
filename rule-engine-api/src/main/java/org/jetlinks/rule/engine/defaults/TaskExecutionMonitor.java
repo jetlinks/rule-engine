@@ -28,6 +28,9 @@ final class TaskExecutionMonitor extends RateMeter {
 
     private volatile long errorCount;
     private volatile long lastExecutionTime;
+    private volatile Boolean lastExecutionFailed;
+
+    Boolean lastExecutionFailed() { return lastExecutionFailed; }
 
     @SuppressWarnings("unchecked")
     <T> Mono<T> observe(Mono<T> source) {
@@ -171,6 +174,18 @@ final class TaskExecutionMonitor extends RateMeter {
         private final TaskExecutionMonitor monitor;
         private final Context context;
         private volatile int failed;
+
+        @Override
+        protected void hookOnError(@Nonnull Throwable error) {
+            monitor.lastExecutionFailed = true;
+            super.hookOnError(error);
+        }
+
+        @Override
+        protected void hookOnComplete() {
+            monitor.lastExecutionFailed = false;
+            super.hookOnComplete();
+        }
 
         private RootExecutionSubscriber(CoreSubscriber<? super T> actual, TaskExecutionMonitor monitor, Context inherited) {
             super(actual);
