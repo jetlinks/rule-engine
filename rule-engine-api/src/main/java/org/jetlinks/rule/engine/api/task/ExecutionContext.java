@@ -2,9 +2,9 @@ package org.jetlinks.rule.engine.api.task;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jetlinks.core.annotation.metric.Gauge;
-import org.jetlinks.core.annotation.metric.Role;
+import org.jetlinks.core.annotation.metric.Activity;
 import org.jetlinks.core.annotation.ui.Presentation;
-import org.jetlinks.core.monitor.metrics.MetricRole;
+import org.jetlinks.core.monitor.metrics.MetricActivity;
 
 import org.jetlinks.core.monitor.Monitor;
 import org.jetlinks.core.monitor.recorder.ActionRecorder;
@@ -31,7 +31,7 @@ import java.util.function.Supplier;
 public interface ExecutionContext {
 
     /** 最近一次已结束的有限执行结果；尚无结果或实现不支持时缺失，取消不表示成功。 */
-    @Gauge @Role(MetricRole.failure) @Presentation(primary = true, hideWhenZero = true, attention = "error")
+    @Gauge @Activity(MetricActivity.execution) @Presentation(primary = true, hideWhenZero = true, attention = "error")
     @Schema(title = "执行异常", description = "最近一次有限执行以错误结束；后续成功执行后解除，历史累计错误不会清零")
     default Boolean getLastExecutionFailed() { return null; }
 
