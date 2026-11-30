@@ -56,6 +56,11 @@ public class TaskRuntimeProjectionTest {
         assertEquals(Boolean.TRUE, snapshot.getTerminal());
         assertEquals(1, snapshot.getOutputMetrics().getCount());
         assertEquals(1, snapshot.getMetrics().getExecutionCount());
+        var health = (Map<?, ?>) ((List<?>) snapshot.getObservations().getMetadata().get("properties")).getFirst();
+        var healthMetric = (Map<?, ?>) ((Map<?, ?>) health.get("expands")).get("metric");
+        assertEquals("execution", healthMetric.get("activity"));
+        assertFalse("a predicate definition is not the current execution result", healthMetric.containsKey("outcome"));
+        assertFalse(((Map<?, ?>) ((Map<?, ?>) health.get("expands")).get("presentation")).containsKey("icon"));
         var observed = snapshot.getObservations().getObservations().get("queue");
         assertEquals(7L, observed.getValues().get("waiting").getValue());
         assertNotNull(observed.getMetadata());

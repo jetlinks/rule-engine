@@ -1,11 +1,10 @@
 package org.jetlinks.rule.engine.api.task;
 
+import org.jetlinks.core.annotation.metric.*;
+import org.jetlinks.core.monitor.metrics.*;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Setter;
-import org.jetlinks.core.annotation.metric.Counter;
-import org.jetlinks.core.annotation.metric.EwmaRate;
-import org.jetlinks.core.annotation.metric.Rate;
-import org.jetlinks.core.annotation.metric.Timestamp;
 
 import java.io.Serializable;
 
@@ -30,12 +29,14 @@ public class TaskExecutionMetrics implements Serializable {
 
     @Counter
     @Schema(title = "执行次数", description = "当前任务实例的有限执行开始次数，空结果和取消也计数")
+    @Activity(MetricActivity.execution)
     public long getExecutionCount() {
         return executionCount;
     }
 
     @Counter
     @Schema(title = "错误执行次数", description = "出现过错误的执行次数，包含随后恢复的错误；同次执行只计一次")
+    @Activity(MetricActivity.execution) @Outcome(MetricOutcome.failure)
     public long getErrorCount() {
         return errorCount;
     }
@@ -48,12 +49,14 @@ public class TaskExecutionMetrics implements Serializable {
 
     @Rate(unit = "count/s")
     @Schema(title = "平均执行速率", description = "当前任务实例创建以来的平均执行开始次数/秒")
+    @Activity(MetricActivity.execution)
     public double getMeanExecutionRate() {
         return meanExecutionRate;
     }
 
     @EwmaRate(value = 60, tickSeconds = 5, unit = "count/s")
     @Schema(title = "1分钟平滑执行速率", description = "时间常数60秒的执行开始次数/秒，5秒惰性推进，首次节拍前为0；不是精确窗口平均")
+    @Activity(MetricActivity.execution)
     public double getOneMinuteExecutionRate() {
         return oneMinuteExecutionRate;
     }
