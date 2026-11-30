@@ -56,6 +56,9 @@ public class TaskRuntimeProjectionTest {
         assertEquals(Boolean.TRUE, snapshot.getTerminal());
         assertEquals(1, snapshot.getOutputMetrics().getCount());
         assertEquals(1, snapshot.getMetrics().getExecutionCount());
+        var health = (Map<?, ?>) ((List<?>) snapshot.getObservations().getMetadata().get("properties")).getFirst();
+        assertEquals("failure", ((Map<?, ?>) ((Map<?, ?>) health.get("expands")).get("metric")).get("role"));
+        assertFalse(((Map<?, ?>) ((Map<?, ?>) health.get("expands")).get("presentation")).containsKey("icon"));
         var observed = snapshot.getObservations().getObservations().get("queue");
         assertEquals(7L, observed.getValues().get("waiting").getValue());
         assertNotNull(observed.getMetadata());
